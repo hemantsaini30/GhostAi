@@ -25,6 +25,7 @@
   --state-error: #ff4d4f;
   --state-success: #34d399;
   --state-warning: #fbbf24;
+  --edge-default: #f8fafc;
 
   /* shadcn/ui variables, mapped onto the tokens above */
   --background: var(--bg-base);

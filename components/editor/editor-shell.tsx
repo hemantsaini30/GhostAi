@@ -8,6 +8,7 @@ import { EditorNavbar } from "@/components/editor/editor-navbar"
 import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { ProjectSidebar } from "@/components/editor/project-sidebar"
 import { ShareDialog } from "@/components/editor/share-dialog"
+import { StarterTemplatesContext } from "@/components/editor/starter-templates-context"
 import { useProjectActions } from "@/hooks/use-project-actions"
 import type { Project, ProjectLists } from "@/lib/projects"
 import { cn } from "@/lib/utils"
@@ -51,6 +52,8 @@ export function EditorShell({
   const isAiSidebarOpen = aiSidebarChoice ?? openByDefault
   const projectActions = useProjectActions()
   const [isShareOpen, setIsShareOpen] = useState(false)
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false)
+  const [isCanvasReady, setIsCanvasReady] = useState(false)
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-base">
@@ -61,6 +64,8 @@ export function EditorShell({
         isAiSidebarOpen={isAiSidebarOpen}
         onToggleAiSidebar={() => setAiSidebarChoice(!isAiSidebarOpen)}
         onShare={() => setIsShareOpen(true)}
+        onOpenTemplates={() => setIsTemplatesOpen(true)}
+        canOpenTemplates={isCanvasReady}
       />
       <main
         className={cn(
@@ -72,7 +77,15 @@ export function EditorShell({
         )}
       >
         <CreateProjectContext value={projectActions.openCreate}>
-          {children}
+          <StarterTemplatesContext
+            value={{
+              isOpen: isTemplatesOpen,
+              onOpenChange: setIsTemplatesOpen,
+              onReadyChange: setIsCanvasReady,
+            }}
+          >
+            {children}
+          </StarterTemplatesContext>
         </CreateProjectContext>
       </main>
       <ProjectSidebar

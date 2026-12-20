@@ -66,13 +66,27 @@ Radius increases with surface depth — smaller for inner elements, larger for o
 
 Default node color: `#1F1F1F` with `#EDEDED` text.
 
+A selected node shows a toolbar above it with one swatch per pair. The active swatch has a check mark and ring; hovering a swatch gives a tight glow in its text color.
+
 ### Cursor Colors
 
 The seven vivid text colors above, without the neutral default. A user ID always maps to the same one (`getCursorColor` in `lib/liveblocks.ts`).
 
+### Node Labels
+
+A label that does not fit its shape is cut off with an ellipsis. Hovering the node shows the full text.
+
+### Connect Tool
+
+A toggle in the shape toolbar. While it is on, dragging from one shape to another draws an arrow; `Escape` turns it off. These edges attach to the middle of whichever sides face each other and reroute as nodes move.
+
 ### Edge Style
 
-Smooth-step path with an arrow marker. Default edge color: `#f8fafc`. Stroke width is thin — edges are visually secondary to nodes.
+Right-angle path (`getSmoothStepPath` with no corner radius), rounded line ends and an arrow marker. Default edge color: `#f8fafc` (`--edge-default`). Stroke width is thin — edges are visually secondary to nodes. Edges are dimmed at rest and full strength when hovered or selected, with a hit area wider than the line.
+
+### Edge Labels
+
+A pill on the edge, at the label point of `getSmoothStepPath`. Double-click the edge or pill to edit; blur, `Enter` or `Escape` saves. A hovered or selected edge without a label shows a faint hint.
 
 ### Node Shapes
 
@@ -87,7 +101,15 @@ Smooth-step path with an arrow marker. Default edge color: `#f8fafc`. Stroke wid
 
 ### Connection Handles
 
-Small white circular handles, hidden by default, revealed on node hover. Appear at all four sides of a node.
+A small white dot with a dark border in the middle of each side, faded in when the node is hovered. Any handle connects to any handle on another node. While the connect tool is on, the whole shape is also a handle.
+
+### Canvas Controls
+
+A pill-shaped bar at the bottom-left, in the same row as the shape toolbar (which moves to the bottom-right on a narrow canvas; on a very narrow one the bar sits above it): zoom out, fit view and zoom in, a thin divider, then undo and redo. Unavailable actions are dimmed. There is no minimap. Keys: `+` or `=` zoom in, `-` zooms out, `Cmd/Ctrl+Z` undoes, `Cmd/Ctrl+Shift+Z` or `Cmd/Ctrl+Y` redoes.
+
+### Starter Templates
+
+A Templates button in the workspace navbar opens a dialog with a scrollable grid of cards, each with a static preview, name, description and Import button. Importing replaces the whole canvas, without a further confirmation; undo brings the previous canvas back.
 
 ### Canvas Background
 

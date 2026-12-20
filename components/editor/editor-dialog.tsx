@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { cn } from "@/lib/utils"
 
 interface EditorDialogProps {
   open: boolean
@@ -18,6 +19,8 @@ interface EditorDialogProps {
   children?: ReactNode
   /** Action buttons. */
   footer?: ReactNode
+  /** Extra classes for the popup, such as a wider size. */
+  className?: string
 }
 
 /** Shared frame for editor dialogs. Build each dialog on top of this. */
@@ -28,10 +31,16 @@ export function EditorDialog({
   description,
   children,
   footer,
+  className,
 }: EditorDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-4 rounded-3xl bg-elevated p-6 text-copy-primary ring-surface-border">
+      <DialogContent
+        className={cn(
+          "gap-4 rounded-3xl bg-elevated p-6 text-copy-primary ring-surface-border",
+          className
+        )}
+      >
         <DialogHeader>
           <DialogTitle className="text-copy-primary">{title}</DialogTitle>
           {description && (
