@@ -1,4 +1,5 @@
-/** Empty canvas area until the canvas feature lands. */
+import { EditorHome } from "@/components/editor/editor-home"
+
 export default function EditorPage() {
-  return null
+  return <EditorHome />
 }

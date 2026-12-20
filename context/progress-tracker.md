@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Authentication
+- Editor and projects
 
 ## Current Goal
 
-- `03-auth` is done. Awaiting the next feature spec.
+- `04-project-dialogs` is done. Awaiting the next feature spec.
 
 ## Completed
 
@@ -16,6 +16,8 @@ Update this file whenever the current phase, active feature, or implementation s
 - `02-editor`: `EditorNavbar`, `ProjectSidebar` and the `EditorDialog` pattern in `components/editor/`. Mounted on `/editor` through `app/editor/layout.tsx` and `EditorShell`, which holds the sidebar state (closed by default). Build, type check and lint pass; sidebar open, close and tabs checked in headless Edge. `EditorDialog` is not used yet.
 
 - `03-auth`: `ClerkProvider` in the root layout with the dark theme mapped to CSS variables (`lib/clerk-appearance.ts`); `/sign-in` and `/sign-up` with the two-panel `AuthLayout`; `proxy.ts` protects every other route; `/` redirects to `/editor` or `/sign-in`; `UserButton` in the editor navbar. Build and lint pass; signed-out redirects and both auth pages checked in headless Edge. Signed-in behaviour (redirect to `/editor`, `UserButton`) has not been tested.
+
+- `04-project-dialogs`: `/editor` home screen; Create, Rename and Delete dialogs (`components/editor/project-dialogs.tsx`) driven by `hooks/use-project-dialogs.ts`; sidebar project lists with rename and delete on owned projects only; mobile backdrop scrim. Mock data in `lib/mock-projects.ts`; changes are in memory and reset on reload. Build, type check and lint pass; flows checked in headless Edge through a temporary public page, since removed.
 
 ## In Progress
 
@@ -27,7 +29,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Open Questions
 
-- `.env.local` sits in the folder above `ghostai/`, where Next.js does not load it. It needs to be in `ghostai/` for the running app to get the keys (`npm run build` passes either way).
+- None.
 
 ## Architecture Decisions
 
@@ -42,6 +44,8 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - Route protection lives in `proxy.ts` as a public-path check (spec `03-auth`). Clerk deprecates `createRouteMatcher`, so it is not used. Future API routes and Server Actions should also check auth themselves.
 - Auth page paths come from `lib/auth-routes.ts`, which reads `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `_SIGN_UP_URL` and falls back to `/sign-in` and `/sign-up`.
+
+- `EditorShell` owns the project dialog state and renders the dialogs. Editor pages open Create through `useCreateProject()`.
 
 ## Session Notes
 
