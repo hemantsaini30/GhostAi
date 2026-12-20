@@ -7,6 +7,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react"
+import Link from "next/link"
 import { Suspense, use } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -18,6 +19,7 @@ interface ProjectSidebarProps {
   isOpen: boolean
   onClose: () => void
   projects: Promise<ProjectLists>
+  activeProject?: Project
   onCreate: () => void
   onRename: (project: Project) => void
   onDelete: (project: Project) => void
@@ -39,23 +41,50 @@ function EmptyState({ icon: Icon, message }: EmptyStateProps) {
 
 interface ProjectListProps {
   projects: Project[]
+  activeId?: string
   onRename: (project: Project) => void
   onDelete: (project: Project) => void
 }
 
-function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
+function ProjectList({
+  projects,
+  activeId,
+  onRename,
+  onDelete,
+}: ProjectListProps) {
   return (
     <ul className="flex h-full flex-col gap-1 overflow-y-auto">
       {projects.map((project) => (
         <li
           key={project.id}
-          className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl pr-1 pl-3 hover:bg-subtle"
+          className={cn(
+            "group flex min-h-10 shrink-0 items-center gap-1 rounded-xl border pr-1",
+            project.id === activeId
+              ? "border-brand/30 bg-accent-dim"
+              : "border-transparent hover:bg-subtle"
+          )}
         >
-          <span className="min-w-0 flex-1 truncate text-sm text-copy-secondary">
-            {project.name}
-          </span>
+          <Link
+            href={`/editor/${project.id}`}
+            aria-current={project.id === activeId ? "page" : undefined}
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-sm",
+              project.id === activeId
+                ? "text-copy-primary"
+                : "text-copy-secondary"
+            )}
+          >
+            {project.id === activeId && (
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-brand"
+              />
+            )}
+            <span className="truncate">{project.name}</span>
+          </Link>
           {project.isOwner && (
-            <>
+            // Revealed on hover or focus; always visible on touch screens.
+            <div className="flex gap-1 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100">
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -72,7 +101,7 @@ function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
               >
                 <Trash2 />
               </Button>
-            </>
+            </div>
           )}
         </li>
       ))}
@@ -83,6 +112,7 @@ function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
 interface ProjectTabProps {
   projects: Promise<ProjectLists>
   list: keyof ProjectLists
+  activeId?: string
   onRename: (project: Project) => void
   onDelete: (project: Project) => void
 }
@@ -93,13 +123,24 @@ const EMPTY = {
 }
 
 /** One tab's list. Suspends until the server has sent the projects. */
-function ProjectTab({ projects, list, onRename, onDelete }: ProjectTabProps) {
+function ProjectTab({
+  projects,
+  list,
+  activeId,
+  onRename,
+  onDelete,
+}: ProjectTabProps) {
   const items = use(projects)[list]
 
   if (items.length === 0) return <EmptyState {...EMPTY[list]} />
 
   return (
-    <ProjectList projects={items} onRename={onRename} onDelete={onDelete} />
+    <ProjectList
+      projects={items}
+      activeId={activeId}
+      onRename={onRename}
+      onDelete={onDelete}
+    />
   )
 }
 
@@ -107,6 +148,7 @@ export function ProjectSidebar({
   isOpen,
   onClose,
   projects,
+  activeProject,
   onCreate,
   onRename,
   onDelete,
@@ -120,7 +162,11 @@ export function ProjectSidebar({
         <div
           aria-hidden="true"
           onClick={onClose}
-          className="fixed inset-0 z-30 bg-background/70 md:hidden"
+          className={cn(
+            "fixed inset-0 z-30 bg-background/70",
+            // A docked workspace sidebar needs no scrim.
+            activeProject ? "lg:hidden" : "md:hidden"
+          )}
         />
       )}
       <aside
@@ -145,16 +191,23 @@ export function ProjectSidebar({
           </Button>
         </div>
 
-        <Tabs defaultValue="my-projects" className="min-h-0 flex-1 p-3">
-          <TabsList className="w-full">
-            <TabsTrigger value="my-projects">My Projects</TabsTrigger>
-            <TabsTrigger value="shared">Shared</TabsTrigger>
+        <Tabs
+          // Open on the tab that holds the current project.
+          defaultValue={
+            activeProject?.isOwner === false ? "shared" : "my-projects"
+          }
+          className="min-h-0 flex-1 p-3"
+        >
+          <TabsList className="w-full rounded-full">
+            <TabsTrigger value="my-projects" className="rounded-full">My Projects</TabsTrigger>
+            <TabsTrigger value="shared" className="rounded-full">Shared</TabsTrigger>
           </TabsList>
           <TabsContent value="my-projects">
             <Suspense fallback={loading}>
               <ProjectTab
                 projects={projects}
                 list="owned"
+                activeId={activeProject?.id}
                 onRename={onRename}
                 onDelete={onDelete}
               />
@@ -165,6 +218,7 @@ export function ProjectSidebar({
               <ProjectTab
                 projects={projects}
                 list="shared"
+                activeId={activeProject?.id}
                 onRename={onRename}
                 onDelete={onDelete}
               />
