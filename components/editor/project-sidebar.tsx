@@ -7,16 +7,17 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react"
+import { Suspense, use } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import type { Project } from "@/lib/projects"
+import type { Project, ProjectLists } from "@/lib/projects"
 import { cn } from "@/lib/utils"
 
 interface ProjectSidebarProps {
   isOpen: boolean
   onClose: () => void
-  projects: Project[]
+  projects: Promise<ProjectLists>
   onCreate: () => void
   onRename: (project: Project) => void
   onDelete: (project: Project) => void
@@ -79,6 +80,29 @@ function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
   )
 }
 
+interface ProjectTabProps {
+  projects: Promise<ProjectLists>
+  list: keyof ProjectLists
+  onRename: (project: Project) => void
+  onDelete: (project: Project) => void
+}
+
+const EMPTY = {
+  owned: { icon: FolderOpen, message: "No projects yet" },
+  shared: { icon: Users, message: "Nothing shared with you" },
+}
+
+/** One tab's list. Suspends until the server has sent the projects. */
+function ProjectTab({ projects, list, onRename, onDelete }: ProjectTabProps) {
+  const items = use(projects)[list]
+
+  if (items.length === 0) return <EmptyState {...EMPTY[list]} />
+
+  return (
+    <ProjectList projects={items} onRename={onRename} onDelete={onDelete} />
+  )
+}
+
 export function ProjectSidebar({
   isOpen,
   onClose,
@@ -87,8 +111,7 @@ export function ProjectSidebar({
   onRename,
   onDelete,
 }: ProjectSidebarProps) {
-  const ownedProjects = projects.filter((project) => project.isOwner)
-  const sharedProjects = projects.filter((project) => !project.isOwner)
+  const loading = <p className="p-3 text-sm text-copy-muted">Loading…</p>
 
   return (
     <>
@@ -128,26 +151,24 @@ export function ProjectSidebar({
             <TabsTrigger value="shared">Shared</TabsTrigger>
           </TabsList>
           <TabsContent value="my-projects">
-            {ownedProjects.length > 0 ? (
-              <ProjectList
-                projects={ownedProjects}
+            <Suspense fallback={loading}>
+              <ProjectTab
+                projects={projects}
+                list="owned"
                 onRename={onRename}
                 onDelete={onDelete}
               />
-            ) : (
-              <EmptyState icon={FolderOpen} message="No projects yet" />
-            )}
+            </Suspense>
           </TabsContent>
           <TabsContent value="shared">
-            {sharedProjects.length > 0 ? (
-              <ProjectList
-                projects={sharedProjects}
+            <Suspense fallback={loading}>
+              <ProjectTab
+                projects={projects}
+                list="shared"
                 onRename={onRename}
                 onDelete={onDelete}
               />
-            ) : (
-              <EmptyState icon={Users} message="Nothing shared with you" />
-            )}
+            </Suspense>
           </TabsContent>
         </Tabs>
 

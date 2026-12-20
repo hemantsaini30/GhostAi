@@ -14,7 +14,14 @@ function createPrismaClient() {
     return new PrismaClient({ accelerateUrl: url })
   }
 
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })
+  // `pg` treats these SSL modes as `verify-full` but warns that a future major
+  // version will not. Naming it keeps the strict check and stops the warning.
+  const connectionString = url.replace(
+    /([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/,
+    "$1verify-full"
+  )
+
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
 }
 
 const globalForPrisma = global as typeof globalThis & { prisma?: PrismaClient }
