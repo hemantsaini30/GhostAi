@@ -1,17 +1,15 @@
 import "server-only"
 
-import { auth, currentUser } from "@clerk/nextjs/server"
-
+import { getClerkIdentity } from "@/lib/project-access"
 import { prisma } from "@/lib/prisma"
 import type { ProjectLists } from "@/lib/projects"
 
 /** The current user's own projects and the ones shared with them. */
 export async function getProjectLists(): Promise<ProjectLists> {
-  const { userId } = await auth()
-  if (!userId) return { owned: [], shared: [] }
+  const identity = await getClerkIdentity()
+  if (!identity) return { owned: [], shared: [] }
 
-  const user = await currentUser()
-  const email = user?.primaryEmailAddress?.emailAddress
+  const { userId, email } = identity
 
   const query = {
     select: { id: true, name: true },
