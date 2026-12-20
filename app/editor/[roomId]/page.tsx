@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { Suspense } from "react"
 
 import { AccessDenied } from "@/components/editor/access-denied"
-import { CanvasPlaceholder } from "@/components/editor/canvas-placeholder"
+import { Canvas } from "@/components/editor/canvas"
 import { EditorShell } from "@/components/editor/editor-shell"
 import { SIGN_IN_URL } from "@/lib/auth-routes"
 import { getAccessibleProject, getClerkIdentity } from "@/lib/project-access"
@@ -20,7 +20,7 @@ async function Workspace({
 
   return (
     <EditorShell projects={getProjectLists()} activeProject={project}>
-      <CanvasPlaceholder />
+      <Canvas roomId={project.id} />
     </EditorShell>
   )
 }

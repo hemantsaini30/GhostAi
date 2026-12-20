@@ -66,6 +66,10 @@ Radius increases with surface depth — smaller for inner elements, larger for o
 
 Default node color: `#1F1F1F` with `#EDEDED` text.
 
+### Cursor Colors
+
+The seven vivid text colors above, without the neutral default. A user ID always maps to the same one (`getCursorColor` in `lib/liveblocks.ts`).
+
 ### Edge Style
 
 Smooth-step path with an arrow marker. Default edge color: `#f8fafc`. Stroke width is thin — edges are visually secondary to nodes.

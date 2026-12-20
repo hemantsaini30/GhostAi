@@ -8,7 +8,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Goal
 
-- `09-share-dialog` is done. Awaiting the next feature spec.
+- `12-shape-panel` is done. Live sync of dropped nodes is still untested.
 
 ## Completed
 
@@ -29,16 +29,23 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - `09-share-dialog`: the navbar Share button opens `components/editor/share-dialog.tsx`. Owners invite, remove and copy the project link; collaborators see the list only. API in `app/api/projects/[projectId]/collaborators/`; invite and remove are owner only. Names and avatars come from Clerk, matched on verified emails, with the email alone as fallback. No invitation email is sent. Build, type check and lint pass; API and dialog checked with the Clerk identity stubbed. The live Clerk user query ran but matched no one (test addresses), so names and avatars were checked with an injected profile.
 
+- `10-liveblocks-setup`: `Presence` and `UserMeta` types in `liveblocks.config.ts`; cached node client and cursor color helper in `lib/liveblocks.ts`; `POST /api/liveblocks-auth` issues an access token for one project room. `@liveblocks/node` was not installed, so it was added. Build, type check and lint pass; the route was checked with Clerk, Prisma and the Liveblocks network calls stubbed. No request has reached the real Liveblocks service.
+
+- `11-base-canvas`: the workspace page renders `components/editor/canvas.tsx` (Liveblocks room, loading and error states) around `canvas-flow.tsx` (React Flow synced with `useLiveblocksFlow`, loose connections, `fitView`, `MiniMap`, dot background). Shared types, `NODE_COLORS` and `NODE_SHAPES` are in `types/canvas.ts`. No custom node or edge rendering yet. The canvas placeholder was removed. Build and lint pass. Checked in headless Edge against the local Liveblocks dev server with auth stubbed: node sync, drag and connect between two sessions, the `403` error state and the slow-loading message. Not tested with the hosted Liveblocks service or a real signed-in session.
+
+- `12-shape-panel`: `components/editor/shape-panel.tsx` is a bottom-center toolbar of six draggable shapes. The drag payload and default sizes are in `lib/shape-drag.ts`. Dropping creates a `canvasNode` with its top-left corner at the cursor, drawn by `components/editor/canvas-node.tsx` as a bordered rectangle. `fitView` now runs only when the canvas opens with nodes, because on an empty canvas it fired on the first drop and moved the node. Build, type check and lint pass. Drag and drop checked in headless Edge with `useLiveblocksFlow` replaced by in-memory state; not tested with Liveblocks or a signed-in session. No connection handles yet.
+
 ## In Progress
 
 - None.
 
 ## Next Up
 
-- Add the next planned feature unit here.
+- The next feature spec (none written yet).
 
 ## Open Questions
 
+- `.env.local` has no `LIVEBLOCKS_SECRET_KEY`. `/api/liveblocks-auth` returns `500` for an authorized request until one is added, so the canvas stays on its loading state.
 - React hydration error #418 appeared twice in headless browser runs and could not be reproduced on demand. Its cause is unknown.
 
 ## Architecture Decisions
@@ -65,6 +72,8 @@ Update this file whenever the current phase, active feature, or implementation s
 - The project lists are fetched in `app/editor/layout.tsx` (not the page), because the sidebar is shared by all editor pages. After a mutation, `router.refresh()` reloads them.
 - Owner-only route handlers call `checkOwner` from `lib/project-owner.ts`. Collaborator emails are stored lowercased and compared case-insensitively.
 - The editor home's layout lives in `app/editor/(home)/`. The workspace page renders `EditorShell` itself, after its access check, and passes `activeProject`. Server code gets the user and checks project access through `lib/project-access.ts`.
+
+- Liveblocks uses access tokens (`prepareSession`). Rooms are created private (`defaultAccesses: []`), and each token grants full access to one room only, so removing a collaborator stops new tokens. A token already issued stays valid until it expires. Get the client through `getLiveblocks()`.
 
 ## Session Notes
 
