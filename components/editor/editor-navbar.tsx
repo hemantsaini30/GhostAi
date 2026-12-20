@@ -1,5 +1,6 @@
 import { UserButton } from "@clerk/nextjs"
 import {
+  LayoutTemplate,
   PanelLeftClose,
   PanelLeftOpen,
   Share2,
@@ -16,6 +17,9 @@ interface EditorNavbarProps {
   isAiSidebarOpen: boolean
   onToggleAiSidebar: () => void
   onShare: () => void
+  onOpenTemplates: () => void
+  /** False until the canvas can take an import. */
+  canOpenTemplates: boolean
 }
 
 export function EditorNavbar({
@@ -25,6 +29,8 @@ export function EditorNavbar({
   isAiSidebarOpen,
   onToggleAiSidebar,
   onShare,
+  onOpenTemplates,
+  canOpenTemplates,
 }: EditorNavbarProps) {
   const ToggleIcon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen
 
@@ -52,6 +58,16 @@ export function EditorNavbar({
       <div className="flex shrink-0 items-center justify-end gap-2 pl-2">
         {projectName && (
           <>
+            <Button
+              variant="ghost"
+              className="text-copy-secondary"
+              onClick={onOpenTemplates}
+              disabled={!canOpenTemplates}
+              aria-label="Starter templates"
+            >
+              <LayoutTemplate />
+              <span className="hidden sm:inline">Templates</span>
+            </Button>
             <Button
               variant="ghost"
               className="text-copy-secondary"
