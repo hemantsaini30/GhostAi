@@ -35,7 +35,7 @@
 - Projects can include additional collaborators.
 - Only authenticated users can access protected routes.
 - Only the owner or a collaborator can mutate project resources.
-- Liveblocks room tokens are issued only after verifying project membership.
+- Liveblocks room tokens are issued only after verifying project membership (`POST /api/liveblocks-auth`). The room ID is the project ID, and rooms are private by default.
 
 ## Starter System Designs
 
