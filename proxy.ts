@@ -1,5 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server"
 
+import { unauthorized } from "@/lib/api-responses"
 import { SIGN_IN_URL, SIGN_UP_URL } from "@/lib/auth-routes"
 
 const PUBLIC_PATHS = [SIGN_IN_URL, SIGN_UP_URL].map(
@@ -14,12 +15,20 @@ function isPublicPath(pathname: string) {
   )
 }
 
-// Everything that is not an auth page requires a signed-in user.
+// Everything that is not an auth page requires a signed-in user. API requests
+// get a 401; `auth.protect()` would answer them with a 404.
 export default clerkMiddleware(
   async (auth, request) => {
-    if (!isPublicPath(request.nextUrl.pathname)) {
-      await auth.protect()
+    const { pathname } = request.nextUrl
+    if (isPublicPath(pathname)) return
+
+    if (pathname.startsWith("/api/")) {
+      const { userId } = await auth()
+      if (!userId) return unauthorized()
+      return
     }
+
+    await auth.protect()
   },
   { signInUrl: SIGN_IN_URL, signUpUrl: SIGN_UP_URL }
 )

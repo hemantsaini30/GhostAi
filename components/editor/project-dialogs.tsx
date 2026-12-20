@@ -1,7 +1,7 @@
 import { EditorDialog } from "@/components/editor/editor-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import type { ProjectDialogsState } from "@/hooks/use-project-dialogs"
+import type { ProjectActions } from "@/hooks/use-project-actions"
 
 const FORM_ID = "project-dialog-form"
 
@@ -16,15 +16,17 @@ export function ProjectDialogs({
   dialog,
   isOpen,
   name,
-  slug,
+  roomId,
   isLoading,
+  error,
   setName,
   close,
   submit,
-}: ProjectDialogsState) {
+}: ProjectActions) {
   if (!dialog) return null
 
   const isDelete = dialog.type === "delete"
+  const isCreate = dialog.type === "create"
   const { title, action } = COPY[dialog.type]
   const description = {
     create: "Name your new architecture workspace.",
@@ -50,7 +52,9 @@ export function ProjectDialogs({
             form={isDelete ? undefined : FORM_ID}
             onClick={isDelete ? () => submit() : undefined}
             variant={isDelete ? "destructive" : "default"}
-            disabled={isLoading || (!isDelete && !slug)}
+            disabled={
+              isLoading || (!isDelete && !name.trim()) || (isCreate && !roomId)
+            }
           >
             {action}
           </Button>
@@ -69,13 +73,18 @@ export function ProjectDialogs({
           />
           {dialog.type === "create" && (
             <p className="text-xs break-all text-copy-muted">
-              Slug:{" "}
+              Room ID:{" "}
               <span className="font-mono text-copy-secondary">
-                {slug || "your-project-slug"}
+                {roomId || "your-project-room-id"}
               </span>
             </p>
           )}
         </form>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
       )}
     </EditorDialog>
   )
