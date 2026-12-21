@@ -8,7 +8,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Goal
 
-- `18-starter-template` is built; importing has not been run in a browser. Resizing, node and edge labels, handles, arrows, node colors and undo/redo are still untested with Liveblocks.
+- `19-presence-avatars-cursor` is built but has not been run in a browser. Template importing has not either. Resizing, node and edge labels, handles, arrows, node colors and undo/redo are still untested with Liveblocks.
 
 ## Completed
 
@@ -51,17 +51,26 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - `18-starter-template`: three templates in `components/editor/starter-templates.ts` (microservices, CI/CD pipeline, event-driven). The navbar's Templates button opens `starter-templates-modal.tsx`, with an SVG preview per card (`template-preview.tsx`). Importing replaces the canvas in one Liveblocks batch (so one undo restores it) and then fits the view. Type check, lint and build pass; template data checked by script and the previews by headless Edge screenshot. The button, modal and import have not been run in a browser, with or without Liveblocks.
 
+- `19-presence-avatars-cursor`: `components/editor/presence-avatars.tsx` is a group at the top right of the canvas with collaborator avatars (one per user, five then `+N`), a divider and a second Clerk `UserButton`; the navbar is unchanged. `live-cursors.tsx` draws other users' cursors in canvas coordinates. `canvas-flow.tsx` broadcasts the cursor on mouse move and during node drags (React Flow stops `mousemove` then), and clears it on mouse leave. The presence flag `isThinking` is now `thinking`. Build and lint pass. Not checked in a browser, with two sessions or a signed-in user.
+
+- `20-ai-sidebar-shell`: `components/editor/ai-sidebar.tsx` is now the AI Workspace panel, with a header, close button and two tabs. `ai-chat.tsx` (AI Architect) has the empty state, starter chips (they fill the input) and composer; sent messages stay in local state, are lost on reload, and nothing replies. `ai-specs.tsx` (Specs) has a `Generate Spec` button with no behaviour and a static demo card. Type check, lint and build pass; checked in headless Edge on a temporary public page, since removed. Not checked in the real workspace with a signed-in session, with assistant messages, on a narrow screen, or in Firefox or Safari.
+
+- `21-canvas-autosave`: `@vercel/blob` installed. The existing `canvasJsonPath` column holds the blob URL (no migration). `GET`/`PUT /api/projects/[projectId]/canvas` (`app/api/projects/[projectId]/canvas/route.ts`) are open to the owner and collaborators; `PUT` uploads `{ nodes, edges }` as a private blob with a random suffix (the store is private; `GET` reads it with `get()`), stores the URL, then deletes the previous blob. `hooks/use-canvas-autosave.ts` debounces saves by 2s and tracks `saving`/`saved`/`error`; `hooks/use-load-saved-canvas.ts` loads the saved canvas only if the room is empty on open (and re-checks before writing). The navbar has a Save button showing the status and saving at once when clicked, wired through `save-status-context.ts`. Type check, lint and build pass. Not run against the real Blob store, Liveblocks or a signed-in session.
+
+- Fixes after `21` (requested in chat): Delete/Backspace on the canvas wrapper deletes the selection (plus edges attached to deleted nodes) through Liveblocks `onDelete`, and React Flow's `deleteKeyCode` is off. All four side handles are connectable at all times (`nodesConnectable`); only the whole-shape body handle depends on the connect tool, through `ConnectModeContext`. The `fitView` prop is gone; the initial fit runs once in an effect and only if the canvas had nodes on open. `img.clerk.com` is in `images.remotePatterns`. The workspace navbar no longer renders `UserButton` (the presence group has one). Type check, lint and build pass; not tried in a browser.
+
 ## In Progress
 
 - None.
 
 ## Next Up
 
-- The next feature spec (none written yet).
+- `22-design-agent-api`.
 
 ## Open Questions
 
-- `.env.local` has no `LIVEBLOCKS_SECRET_KEY`. `/api/liveblocks-auth` returns `500` for an authorized request until one is added, so the canvas stays on its loading state.
+
+- `.env.local` now lists `LIVEBLOCKS_SECRET_KEY`, but no request with it has been verified against the hosted service.
 - React hydration error #418 appeared twice in headless browser runs and could not be reproduced on demand. Its cause is unknown.
 
 ## Architecture Decisions

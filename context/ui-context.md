@@ -72,6 +72,10 @@ A selected node shows a toolbar above it with one swatch per pair. The active sw
 
 The seven vivid text colors above, without the neutral default. A user ID always maps to the same one (`getCursorColor` in `lib/liveblocks.ts`).
 
+### Presence
+
+A pill at the top right of the canvas holds collaborator avatars (overlapping, five then a `+N` chip, initials without a photo), a divider when there are any, and the Clerk `UserButton`, all the same size. Other users' cursors are a pointer and name badge in their cursor color, kept at one size at any zoom.
+
 ### Node Labels
 
 A label that does not fit its shape is cut off with an ellipsis. Hovering the node shows the full text.
@@ -114,6 +118,10 @@ A Templates button in the workspace navbar opens a dialog with a scrollable grid
 ### Canvas Background
 
 React Flow `<Background>` component. Canvas sits on the base background color.
+
+## AI Sidebar
+
+The right panel is titled AI Workspace, with AI Architect and Specs tabs. It uses the AI accent (`ai`, `ai-text`) for the active tab, starter chips, send and generate buttons and assistant text. The user's own messages are right-aligned with a brand border on `bg-accent-dim`; assistant messages are left-aligned on `bg-elevated`. `Enter` sends and `Shift+Enter` adds a line.
 
 ## Component Library
 

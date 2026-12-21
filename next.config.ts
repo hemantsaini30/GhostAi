@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "img.clerk.com", pathname: "/**" },
+    ],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

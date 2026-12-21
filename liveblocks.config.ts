@@ -6,7 +6,7 @@ declare global {
     Presence: {
       /** Cursor position on the canvas. Null when the pointer is off it. */
       cursor: { x: number; y: number } | null
-      isThinking: boolean
+      thinking: boolean
     }
 
     // Set by POST /api/liveblocks-auth, read through useSelf, useOthers, etc.

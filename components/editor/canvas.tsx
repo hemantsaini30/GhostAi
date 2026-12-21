@@ -50,12 +50,12 @@ export function Canvas({ roomId }: { roomId: string }) {
         <RoomProvider
           key={roomId}
           id={roomId}
-          initialPresence={{ cursor: null, isThinking: false }}
+          initialPresence={{ cursor: null, thinking: false }}
         >
           <ConnectionGuard>
             <CanvasErrorBoundary>
               <ClientSideSuspense fallback={<CanvasLoading />}>
-                <CanvasFlow />
+                <CanvasFlow projectId={roomId} />
               </ClientSideSuspense>
             </CanvasErrorBoundary>
           </ConnectionGuard>

@@ -1,12 +1,7 @@
 "use client"
 
-import {
-  Handle,
-  NodeResizer,
-  Position,
-  type NodeProps,
-} from "@xyflow/react"
-import { useState, type CSSProperties } from "react"
+import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react"
+import { createContext, useContext, useState, type CSSProperties } from "react"
 
 import { NodeColorToolbar } from "@/components/editor/node-color-toolbar"
 import { NodeLabel } from "@/components/editor/node-label"
@@ -64,6 +59,9 @@ const CONNECT_HANDLE_STYLE: CSSProperties = {
   opacity: 0,
 }
 
+/** Whether the connect tool is on, which makes the whole shape a handle. */
+export const ConnectModeContext = createContext(false)
+
 /** A canvas node: its shape and label, plus resize handles and colors. */
 export function CanvasNodeView({
   id,
@@ -75,6 +73,7 @@ export function CanvasNodeView({
 }: NodeProps<CanvasNode>) {
   const textColor = NODE_COLORS.find(({ fill }) => fill === data.color)?.text
 
+  const isConnecting = useContext(ConnectModeContext)
   const area = LABEL_AREAS[data.shape]
   const [isEditing, setIsEditing] = useState(false)
 
@@ -86,11 +85,7 @@ export function CanvasNodeView({
       // On the whole shape, since the text itself is a small target.
       onDoubleClick={() => setIsEditing(true)}
     >
-      <NodeShapeView
-        shape={data.shape}
-        fill={data.color}
-        selected={selected}
-      />
+      <NodeShapeView shape={data.shape} fill={data.color} selected={selected} />
       {/* A cylinder's top face pushes its visual center down. */}
       <div className={data.shape === "cylinder" ? "mt-[12%]" : undefined}>
         <NodeLabel
@@ -118,7 +113,7 @@ export function CanvasNodeView({
         id="body"
         type="source"
         position={Position.Top}
-        isConnectable={isConnectable}
+        isConnectable={isConnectable && isConnecting}
         style={CONNECT_HANDLE_STYLE}
       />
       <NodeResizer
