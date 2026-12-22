@@ -1,12 +1,22 @@
 "use client"
 
-import { useState, useSyncExternalStore, type ReactNode } from "react"
+import {
+  useCallback,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react"
 
 import { AiSidebar } from "@/components/editor/ai-sidebar"
 import { CreateProjectContext } from "@/components/editor/create-project-context"
 import { EditorNavbar } from "@/components/editor/editor-navbar"
 import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { ProjectSidebar } from "@/components/editor/project-sidebar"
+import {
+  SaveStatusContext,
+  type SaveStatus,
+} from "@/components/editor/save-status-context"
 import { ShareDialog } from "@/components/editor/share-dialog"
 import { StarterTemplatesContext } from "@/components/editor/starter-templates-context"
 import { useProjectActions } from "@/hooks/use-project-actions"
@@ -54,6 +64,11 @@ export function EditorShell({
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false)
   const [isCanvasReady, setIsCanvasReady] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle")
+  const saveNow = useRef<(() => Promise<void>) | null>(null)
+  const setSaveNow = useCallback((fn: (() => Promise<void>) | null) => {
+    saveNow.current = fn
+  }, [])
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-base">
@@ -66,6 +81,8 @@ export function EditorShell({
         onShare={() => setIsShareOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         canOpenTemplates={isCanvasReady}
+        saveStatus={saveStatus}
+        onSave={() => void saveNow.current?.()}
       />
       <main
         className={cn(
@@ -77,15 +94,23 @@ export function EditorShell({
         )}
       >
         <CreateProjectContext value={projectActions.openCreate}>
-          <StarterTemplatesContext
+          <SaveStatusContext
             value={{
-              isOpen: isTemplatesOpen,
-              onOpenChange: setIsTemplatesOpen,
-              onReadyChange: setIsCanvasReady,
+              status: saveStatus,
+              onStatusChange: setSaveStatus,
+              onSaveNowChange: setSaveNow,
             }}
           >
-            {children}
-          </StarterTemplatesContext>
+            <StarterTemplatesContext
+              value={{
+                isOpen: isTemplatesOpen,
+                onOpenChange: setIsTemplatesOpen,
+                onReadyChange: setIsCanvasReady,
+              }}
+            >
+              {children}
+            </StarterTemplatesContext>
+          </SaveStatusContext>
         </CreateProjectContext>
       </main>
       <ProjectSidebar
@@ -99,7 +124,11 @@ export function EditorShell({
       />
       {activeProject && (
         <>
-          <AiSidebar isOpen={isAiSidebarOpen} />
+          <AiSidebar
+            isOpen={isAiSidebarOpen}
+            roomId={activeProject.id}
+            onClose={() => setAiSidebarChoice(false)}
+          />
           <ShareDialog
             project={activeProject}
             open={isShareOpen}

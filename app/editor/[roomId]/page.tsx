@@ -4,6 +4,7 @@ import { Suspense } from "react"
 import { AccessDenied } from "@/components/editor/access-denied"
 import { Canvas } from "@/components/editor/canvas"
 import { EditorShell } from "@/components/editor/editor-shell"
+import { WorkspaceRoom } from "@/components/editor/workspace-room"
 import { SIGN_IN_URL } from "@/lib/auth-routes"
 import { getAccessibleProject, getClerkIdentity } from "@/lib/project-access"
 import { getProjectLists } from "@/lib/project-data"
@@ -19,9 +20,11 @@ async function Workspace({
   if (!project) return <AccessDenied />
 
   return (
-    <EditorShell projects={getProjectLists()} activeProject={project}>
-      <Canvas roomId={project.id} />
-    </EditorShell>
+    <WorkspaceRoom roomId={project.id}>
+      <EditorShell projects={getProjectLists()} activeProject={project}>
+        <Canvas roomId={project.id} />
+      </EditorShell>
+    </WorkspaceRoom>
   )
 }
 

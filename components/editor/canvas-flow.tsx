@@ -6,6 +6,7 @@ import {
   useRedo,
   useRoom,
   useUndo,
+  useUpdateMyPresence,
 } from "@liveblocks/react/suspense"
 import { useLiveblocksFlow } from "@liveblocks/react-flow"
 import {
@@ -14,8 +15,13 @@ import {
   ConnectionLineType,
   ConnectionMode,
   MarkerType,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
+  getConnectedEdges,
+  useEdges,
+  useNodes,
+  useNodesInitialized,
   useReactFlow,
   useStore,
   type Connection,
@@ -28,6 +34,8 @@ import {
   useState,
   type CSSProperties,
   type DragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent,
 } from "react"
 
 import {
@@ -35,11 +43,20 @@ import {
   CanvasEdgeView,
 } from "@/components/editor/canvas-edge"
 import { CanvasControls } from "@/components/editor/canvas-controls"
-import { CanvasNodeView } from "@/components/editor/canvas-node"
+import {
+  CanvasNodeView,
+  ConnectModeContext,
+} from "@/components/editor/canvas-node"
+import { AiStatusBanner } from "@/components/editor/ai-status-banner"
+import { LiveCursors } from "@/components/editor/live-cursors"
+import { PresenceAvatars } from "@/components/editor/presence-avatars"
 import { ShapePanel } from "@/components/editor/shape-panel"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
 import { useStarterTemplates } from "@/components/editor/starter-templates-context"
 import { StarterTemplatesModal } from "@/components/editor/starter-templates-modal"
+import { useSaveStatus } from "@/components/editor/save-status-context"
+import { useCanvasAutosave } from "@/hooks/use-canvas-autosave"
+import { useLoadSavedCanvas } from "@/hooks/use-load-saved-canvas"
 import {
   useKeyboardShortcuts,
   ZOOM_ANIMATION,
@@ -72,22 +89,59 @@ const CENTERED_ROW_WIDTH = 730
 const SINGLE_ROW_WIDTH = 520
 
 /** The React Flow canvas. Its nodes and edges live in Liveblocks Storage. */
-export function CanvasFlow() {
+export function CanvasFlow({ projectId }: { projectId: string }) {
   // The provider lets the drop handler outside <ReactFlow> convert positions.
   return (
     <ReactFlowProvider>
-      <FlowSurface />
+      <FlowSurface projectId={projectId} />
     </ReactFlowProvider>
   )
 }
 
-function FlowSurface() {
+function FlowSurface({ projectId }: { projectId: string }) {
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect, onDelete } =
     useLiveblocksFlow<CanvasNode, CanvasEdge>({
       suspense: true,
       nodes: { initial: [] },
       edges: { initial: [] },
     })
+
+  // An imported node to wait for before fitting the view.
+  const pendingFitId = useRef<string | null>(null)
+  const { onStatusChange, onSaveNowChange } = useSaveStatus()
+  const [isLoaded, setIsLoaded] = useState(false)
+  const current = useRef({ nodes, edges })
+  useEffect(() => {
+    current.current = { nodes, edges }
+  })
+
+  useLoadSavedCanvas({
+    projectId,
+    nodes,
+    edges,
+    onLoad: (canvas) => {
+      // The fetch is slow; someone may have started drawing meanwhile.
+      const { nodes: liveNodes, edges: liveEdges } = current.current
+      if (liveNodes.length > 0 || liveEdges.length > 0) return
+
+      onNodesChange(canvas.nodes.map((item) => ({ type: "add", item })))
+      onEdgesChange(canvas.edges.map((item) => ({ type: "add", item })))
+      pendingFitId.current = canvas.nodes[0]?.id ?? null
+    },
+    onSettled: () => setIsLoaded(true),
+  })
+
+  const { saveNow } = useCanvasAutosave({
+    projectId,
+    nodes,
+    edges,
+    enabled: isLoaded,
+    onStatusChange,
+  })
+  useEffect(() => {
+    onSaveNowChange(saveNow)
+    return () => onSaveNowChange(null)
+  }, [saveNow, onSaveNowChange])
 
   const flow = useReactFlow<CanvasNode, CanvasEdge>()
   const { screenToFlowPosition, fitView } = flow
@@ -107,7 +161,42 @@ function FlowSurface() {
   })
   // On an empty canvas `fitView` would stay pending and fire on the first drop,
   // zooming in and moving the new node away from the cursor.
+  // Fitting is done by hand, once, and never through React Flow's `fitView`
+  // prop, which can stay pending and fire when the first node is dropped.
   const [fitOnOpen] = useState(() => nodes.length > 0)
+  const nodesInitialized = useNodesInitialized()
+  const hasFitted = useRef(false)
+  useEffect(() => {
+    if (!fitOnOpen || !nodesInitialized || hasFitted.current) return
+    hasFitted.current = true
+    fitView()
+  }, [fitOnOpen, nodesInitialized, fitView])
+
+  const allNodes = useNodes<CanvasNode>()
+  const allEdges = useEdges<CanvasEdge>()
+
+  /** Deletes the selection through Liveblocks, so every client sees it. */
+  function handleDeleteKey(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Delete" && event.key !== "Backspace") return
+
+    const target = event.target
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea"))
+    ) {
+      return
+    }
+
+    const selectedNodes = allNodes.filter((node) => node.selected)
+    const selectedEdges = allEdges.filter((edge) => edge.selected)
+    if (selectedNodes.length === 0 && selectedEdges.length === 0) return
+
+    event.preventDefault()
+    // Edges left attached to a deleted node would point at nothing.
+    const connected = getConnectedEdges(selectedNodes, allEdges)
+    const edgesToDelete = [...new Set([...selectedEdges, ...connected])]
+    onDelete({ nodes: selectedNodes, edges: edgesToDelete })
+  }
 
   const [isConnecting, setIsConnecting] = useState(false)
 
@@ -137,8 +226,6 @@ function FlowSurface() {
   }, [onReadyChange, setTemplatesOpen])
 
   const room = useRoom()
-  // An imported node to wait for before fitting the view.
-  const pendingFitId = useRef<string | null>(null)
 
   useEffect(() => {
     if (!nodes.some((node) => node.id === pendingFitId.current)) return
@@ -178,6 +265,24 @@ function FlowSurface() {
     })
 
     pendingFitId.current = toId(template.nodes[0].id)
+  }
+
+  const updateMyPresence = useUpdateMyPresence()
+
+  /** Shares the pointer's position, in canvas coordinates. */
+  function broadcastCursor(
+    event: MouseEvent | globalThis.MouseEvent | TouchEvent
+  ) {
+    // A touch drag reaches the drag handlers too, without a pointer position.
+    if (!("clientX" in event)) return
+
+    updateMyPresence({
+      cursor: screenToFlowPosition(
+        { x: event.clientX, y: event.clientY },
+        // Cursors move freely, not on the node grid.
+        { snapToGrid: false }
+      ),
+    })
   }
 
   function handleConnect(connection: Connection) {
@@ -232,43 +337,63 @@ function FlowSurface() {
   }
 
   return (
-    <div className="h-full" onDragOver={handleDragOver} onDrop={handleDrop}>
-      <ReactFlow
-        nodes={nodes}
-        nodeTypes={NODE_TYPES}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={handleConnect}
-        edgeTypes={EDGE_TYPES}
-        defaultEdgeOptions={EDGE_OPTIONS}
-        connectionLineComponent={CanvasConnectionLine}
-        connectionLineType={ConnectionLineType.SmoothStep}
-        nodesConnectable={isConnecting}
-        isValidConnection={({ source, target }) => source !== target}
-        onDelete={onDelete}
-        connectionMode={ConnectionMode.Loose}
-        colorMode="dark"
-        style={FLOW_STYLE}
-        fitView={fitOnOpen}
-      >
-        <Background
-          variant={BackgroundVariant.Dots}
-          color="var(--border-subtle)"
-        />
-        <CanvasControls
-          isStacked={toolbarLayout === "stacked"}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={undo}
-          onRedo={redo}
-        />
-        <ShapePanel
-          position={toolbarLayout === "split" ? "bottom-right" : "bottom-center"}
-          isConnecting={isConnecting}
-          onToggleConnecting={() => setIsConnecting((value) => !value)}
-        />
-      </ReactFlow>
+    <div
+      className="h-full outline-none"
+      tabIndex={-1}
+      onKeyDown={handleDeleteKey}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      <ConnectModeContext value={isConnecting}>
+        <ReactFlow
+          nodes={nodes}
+          nodeTypes={NODE_TYPES}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={handleConnect}
+          edgeTypes={EDGE_TYPES}
+          defaultEdgeOptions={EDGE_OPTIONS}
+          connectionLineComponent={CanvasConnectionLine}
+          connectionLineType={ConnectionLineType.SmoothStep}
+          nodesConnectable
+          deleteKeyCode={null}
+          isValidConnection={({ source, target }) => source !== target}
+          onDelete={onDelete}
+          onMouseMove={broadcastCursor}
+          onMouseLeave={() => updateMyPresence({ cursor: null })}
+          // React Flow stops `mousemove` while something is being dragged.
+          onNodeDrag={broadcastCursor}
+          onSelectionDrag={broadcastCursor}
+          connectionMode={ConnectionMode.Loose}
+          colorMode="dark"
+          style={FLOW_STYLE}
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            color="var(--border-subtle)"
+          />
+          <LiveCursors />
+          <AiStatusBanner />
+          <Panel position="top-right">
+            <PresenceAvatars />
+          </Panel>
+          <CanvasControls
+            isStacked={toolbarLayout === "stacked"}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={undo}
+            onRedo={redo}
+          />
+          <ShapePanel
+            position={
+              toolbarLayout === "split" ? "bottom-right" : "bottom-center"
+            }
+            isConnecting={isConnecting}
+            onToggleConnecting={() => setIsConnecting((value) => !value)}
+          />
+        </ReactFlow>
+      </ConnectModeContext>
       <StarterTemplatesModal
         open={isTemplatesOpen}
         onOpenChange={setTemplatesOpen}

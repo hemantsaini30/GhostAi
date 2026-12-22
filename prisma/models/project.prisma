@@ -14,6 +14,7 @@ model Project {
   updatedAt      DateTime      @updatedAt
 
   collaborators ProjectCollaborator[]
+  specs         ProjectSpec[]
 
   @@index([ownerId])
   @@index([createdAt])
@@ -29,5 +30,28 @@ model ProjectCollaborator {
 
   @@unique([projectId, email])
   @@index([email])
+  @@index([projectId, createdAt])
+}
+
+model TaskRun {
+  id        String   @id @default(cuid())
+  runId     String   @unique // Trigger.dev run ID
+  projectId String
+  userId    String // Clerk user ID
+  createdAt DateTime @default(now())
+
+  @@index([runId])
+  @@index([userId, projectId])
+}
+
+/// Metadata only. The Markdown lives in Vercel Blob; `filePath` is its URL.
+model ProjectSpec {
+  id        String   @id @default(cuid())
+  projectId String
+  filePath  String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
   @@index([projectId, createdAt])
 }

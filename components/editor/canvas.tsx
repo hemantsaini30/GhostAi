@@ -2,8 +2,6 @@
 
 import {
   ClientSideSuspense,
-  LiveblocksProvider,
-  RoomProvider,
   useErrorListener,
 } from "@liveblocks/react/suspense"
 import { Component, useState, type ReactNode } from "react"
@@ -41,26 +39,17 @@ function ConnectionGuard({ children }: { children: ReactNode }) {
   return hasFailed ? <CanvasError /> : children
 }
 
-/** Connects to the project's Liveblocks room and renders its shared canvas. */
+/** Renders the project's shared canvas inside the workspace's room. */
 export function Canvas({ roomId }: { roomId: string }) {
   return (
     <div className="h-full overflow-hidden rounded-2xl border border-surface-border bg-base">
-      <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
-        {/* Keyed so that no state carries over to another project's room. */}
-        <RoomProvider
-          key={roomId}
-          id={roomId}
-          initialPresence={{ cursor: null, isThinking: false }}
-        >
-          <ConnectionGuard>
-            <CanvasErrorBoundary>
-              <ClientSideSuspense fallback={<CanvasLoading />}>
-                <CanvasFlow />
-              </ClientSideSuspense>
-            </CanvasErrorBoundary>
-          </ConnectionGuard>
-        </RoomProvider>
-      </LiveblocksProvider>
+      <ConnectionGuard>
+        <CanvasErrorBoundary>
+          <ClientSideSuspense fallback={<CanvasLoading />}>
+            <CanvasFlow projectId={roomId} />
+          </ClientSideSuspense>
+        </CanvasErrorBoundary>
+      </ConnectionGuard>
     </div>
   )
 }
