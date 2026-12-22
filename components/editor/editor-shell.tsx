@@ -126,6 +126,7 @@ export function EditorShell({
         <>
           <AiSidebar
             isOpen={isAiSidebarOpen}
+            roomId={activeProject.id}
             onClose={() => setAiSidebarChoice(false)}
           />
           <ShareDialog

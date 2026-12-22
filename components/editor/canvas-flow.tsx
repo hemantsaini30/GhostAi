@@ -47,6 +47,7 @@ import {
   CanvasNodeView,
   ConnectModeContext,
 } from "@/components/editor/canvas-node"
+import { AiStatusBanner } from "@/components/editor/ai-status-banner"
 import { LiveCursors } from "@/components/editor/live-cursors"
 import { PresenceAvatars } from "@/components/editor/presence-avatars"
 import { ShapePanel } from "@/components/editor/shape-panel"
@@ -373,6 +374,7 @@ function FlowSurface({ projectId }: { projectId: string }) {
             color="var(--border-subtle)"
           />
           <LiveCursors />
+          <AiStatusBanner />
           <Panel position="top-right">
             <PresenceAvatars />
           </Panel>

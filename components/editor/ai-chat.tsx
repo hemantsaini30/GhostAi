@@ -1,6 +1,6 @@
 "use client"
 
-import { Bot, SendHorizontal } from "lucide-react"
+import { Bot, Loader2, SendHorizontal } from "lucide-react"
 import {
   useEffect,
   useRef,
@@ -11,13 +11,10 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
+import { useRealtimeRun } from "@trigger.dev/react-hooks"
 
-interface ChatMessage {
-  id: string
-  role: "user" | "assistant"
-  content: string
-}
+import { useAiChatFeed } from "@/hooks/use-ai-chat-feed"
+import { cn } from "@/lib/utils"
 
 const STARTER_PROMPTS = [
   "Design an e-commerce backend",
@@ -25,13 +22,63 @@ const STARTER_PROMPTS = [
   "Build a CI/CD pipeline",
 ]
 
+function formatTime(timestamp: number) {
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
+interface AiChatProps {
+  roomId: string
+  isGenerating?: boolean
+  statusText?: string | null
+}
+
+interface ActiveRun {
+  runId: string
+  publicToken: string
+}
+
 /**
- * The AI Architect chat. UI only: sent messages stay in local state and
- * nothing replies yet.
+ * The AI Architect chat. Messages are shared with everyone in the room through
+ * the `ai-chat` feed. Submitting starts a design run; canvas changes arrive
+ * through Liveblocks, not from here.
  */
-export function AiChat() {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+export function AiChat({
+  roomId,
+  isGenerating = false,
+  statusText = null,
+}: AiChatProps) {
+  const { messages, sendMessage, selfId } = useAiChatFeed()
+  const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
+  const { run, error: runError } = useRealtimeRun(activeRun?.runId, {
+    accessToken: activeRun?.publicToken,
+    enabled: Boolean(activeRun),
+  })
+  const runActive = activeRun !== null
+  const finishedRunId = useRef<string | null>(null)
+
+  // Finish the run: post the final AI message, then reset run state.
+  useEffect(() => {
+    if (!activeRun) return
+    const failed = Boolean(runError)
+    if (!failed && !run?.isCompleted) return
+    if (finishedRunId.current === activeRun.runId) return
+    finishedRunId.current = activeRun.runId
+    const content = failed
+      ? "Lost connection to the design run."
+      : run?.isSuccess
+        ? "Done. The design has been applied to the canvas."
+        : "The design run failed. Try again."
+    void sendMessage(content, "assistant")
+      .catch(() => {})
+      .finally(() => setActiveRun(null))
+  }, [activeRun, run, runError, sendMessage])
+
   const [draft, setDraft] = useState("")
+  const [sendError, setSendError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -41,19 +88,43 @@ export function AiChat() {
     if (list) list.scrollTop = list.scrollHeight
   }, [messages])
 
-  function send() {
+  const busy = isGenerating || runActive
+
+  async function send() {
     const content = draft.trim()
-    if (!content) return
-    setMessages((current) => [
-      ...current,
-      { id: crypto.randomUUID(), role: "user", content },
-    ])
-    setDraft("")
+    if (!content || busy || sending) return
+    setSending(true)
+    setSendError(null)
+    try {
+      await sendMessage(content)
+      setDraft("")
+      const response = await fetch("/api/ai/design", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: content, roomId, projectId: roomId }),
+      })
+      const data = (await response.json().catch(() => null)) as {
+        runId?: string
+        publicToken?: string
+        error?: string
+      } | null
+      if (!response.ok || !data?.runId || !data.publicToken) {
+        throw new Error(data?.error ?? "Could not start the design run.")
+      }
+      setActiveRun({ runId: data.runId, publicToken: data.publicToken })
+    } catch (error) {
+      const text =
+        error instanceof Error ? error.message : "Message not sent. Try again."
+      setSendError(text)
+      await sendMessage(`Error: ${text}`, "assistant").catch(() => {})
+    } finally {
+      setSending(false)
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    send()
+    void send()
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -61,7 +132,7 @@ export function AiChat() {
     if (event.key !== "Enter" || event.shiftKey) return
     if (event.nativeEvent.isComposing) return
     event.preventDefault()
-    send()
+    void send()
   }
 
   function pickPrompt(prompt: string) {
@@ -86,6 +157,7 @@ export function AiChat() {
                     variant="ghost"
                     size="sm"
                     onClick={() => pickPrompt(prompt)}
+                    disabled={busy}
                     className="rounded-full bg-subtle text-ai-text hover:bg-elevated hover:text-ai-text dark:hover:bg-elevated"
                   >
                     {prompt}
@@ -95,24 +167,56 @@ export function AiChat() {
             </ul>
           </div>
         ) : (
-          <ul aria-live="polite" className="flex flex-col gap-2">
-            {messages.map((message) => (
-              <li
-                key={message.id}
-                className={cn(
-                  "max-w-[85%] rounded-2xl px-3 py-2 wrap-anywhere whitespace-pre-wrap",
-                  message.role === "user"
-                    ? "self-end border-2 border-brand/50 bg-accent-dim text-copy-primary"
-                    : "self-start border border-surface-border bg-elevated text-ai-text"
-                )}
-              >
-                {message.content}
-              </li>
-            ))}
+          <ul aria-live="polite" className="flex flex-col gap-3">
+            {messages.map((message) => {
+              const mine = message.sender.id === selfId
+              return (
+                <li
+                  key={message.id}
+                  className={cn(
+                    "flex max-w-[85%] flex-col gap-1",
+                    mine ? "items-end self-end" : "items-start self-start"
+                  )}
+                >
+                  <span className="text-xs text-copy-muted">
+                    {mine ? "You" : message.sender.name} ·{" "}
+                    <time dateTime={new Date(message.timestamp).toISOString()}>
+                      {formatTime(message.timestamp)}
+                    </time>
+                  </span>
+                  <p
+                    className={cn(
+                      "rounded-2xl px-3 py-2 wrap-anywhere whitespace-pre-wrap",
+                      message.role === "user"
+                        ? "border-2 border-brand/50 bg-accent-dim text-copy-primary"
+                        : "border border-surface-border bg-elevated text-ai-text"
+                    )}
+                  >
+                    {message.content}
+                  </p>
+                </li>
+              )
+            })}
           </ul>
         )}
       </div>
 
+      {sendError && (
+        <p role="alert" className="text-xs text-destructive">
+          {sendError}
+        </p>
+      )}
+      {busy && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-ai/30 bg-ai/15 px-3 py-2 text-xs text-ai-text"
+        >
+          <span className="size-2 shrink-0 animate-pulse rounded-full bg-ai" />
+          <span className="min-w-0 truncate">
+            {statusText ?? "Ghost AI is working…"}
+          </span>
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="flex items-end gap-2">
         <Textarea
           ref={inputRef}
@@ -120,6 +224,7 @@ export function AiChat() {
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
           aria-label="Message Ghost AI"
+          disabled={busy}
           placeholder="Ask Ghost AI…"
           // Grows with its content, from 72px up to 160px.
           className="max-h-40 min-h-18 resize-none rounded-xl"
@@ -127,11 +232,16 @@ export function AiChat() {
         <Button
           type="submit"
           size="icon-lg"
-          disabled={!draft.trim()}
-          aria-label="Send message"
+          disabled={busy || sending || !draft.trim()}
+          aria-label={busy ? "Ghost AI is working" : "Send message"}
+          aria-busy={busy || sending}
           className="rounded-xl bg-ai text-white hover:bg-ai/80"
         >
-          <SendHorizontal />
+          {busy || sending ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <SendHorizontal />
+          )}
         </Button>
       </form>
     </div>

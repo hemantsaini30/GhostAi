@@ -4,6 +4,7 @@ import { Bot, X } from "lucide-react"
 
 import { AiChat } from "@/components/editor/ai-chat"
 import { AiSpecs } from "@/components/editor/ai-specs"
+import { useAiActivity } from "@/hooks/use-ai-activity"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
@@ -11,6 +12,7 @@ import { cn } from "@/lib/utils"
 interface AiSidebarProps {
   isOpen: boolean
   onClose: () => void
+  roomId: string
 }
 
 // The dark: variants are needed to replace the ones in the Tabs primitive.
@@ -18,7 +20,9 @@ const TAB_CLASS =
   "rounded-full text-copy-muted dark:text-copy-muted data-active:bg-ai/15 data-active:text-ai-text dark:data-active:border-transparent dark:data-active:bg-ai/15 dark:data-active:text-ai-text dark:data-active:hover:text-ai-text"
 
 /** The floating AI workspace. The parent owns whether it is open. */
-export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
+export function AiSidebar({ isOpen, onClose, roomId }: AiSidebarProps) {
+  const { isGenerating, statusText } = useAiActivity()
+
   return (
     <aside
       aria-label="AI Workspace"
@@ -60,10 +64,14 @@ export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
         </TabsList>
         {/* Kept mounted so switching tabs does not lose the chat. */}
         <TabsContent value="architect" keepMounted className="min-h-0">
-          <AiChat />
+          <AiChat
+            roomId={roomId}
+            isGenerating={isGenerating}
+            statusText={statusText}
+          />
         </TabsContent>
         <TabsContent value="specs" className="min-h-0 overflow-y-auto">
-          <AiSpecs />
+          <AiSpecs projectId={roomId} />
         </TabsContent>
       </Tabs>
     </aside>

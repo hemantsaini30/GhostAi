@@ -2,6 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs"
 import { shallow, useOthersMapped } from "@liveblocks/react/suspense"
+import { Loader2 } from "lucide-react"
 import { useStore, ViewportPortal } from "@xyflow/react"
 
 /**
@@ -17,6 +18,7 @@ export function LiveCursors() {
       name: other.info.name,
       color: other.info.color,
       cursor: other.presence.cursor,
+      thinking: other.presence.thinking === true,
     }),
     shallow
   )
@@ -25,7 +27,7 @@ export function LiveCursors() {
 
   return (
     <ViewportPortal>
-      {others.map(([connectionId, { id, name, color, cursor }]) => {
+      {others.map(([connectionId, { id, name, color, cursor, thinking }]) => {
         // The current user's other tabs are not shown either.
         if (id === userId || !cursor) return null
 
@@ -51,10 +53,13 @@ export function LiveCursors() {
                 <path d="M0 0L5.5 15L8 8L15 5.5Z" />
               </svg>
               <span
-                className="absolute top-4 left-3 max-w-40 truncate rounded-xl px-2 py-0.5 text-xs font-medium whitespace-nowrap text-[var(--bg-base)]"
+                className="absolute top-4 left-3 flex max-w-40 items-center gap-1 rounded-xl px-2 py-0.5 text-xs font-medium whitespace-nowrap text-[var(--bg-base)]"
                 style={{ backgroundColor: color }}
               >
-                {name}
+                {thinking && (
+                  <Loader2 aria-label="Thinking" className="size-3 shrink-0 animate-spin" />
+                )}
+                <span className="truncate">{name}</span>
               </span>
             </div>
           </div>
